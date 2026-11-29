@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { Link } from 'wouter';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -47,7 +47,7 @@ interface SidebarItem {
 export function MalkazSidebar({
   activeItem,
   isOpen = false,
-  isCollapsed = false,
+  isCollapsed,
   isSignedIn = false,
   categories: providedCategories,
   onCategorySelect,
@@ -56,23 +56,14 @@ export function MalkazSidebar({
   onLogout,
 }: MalkazSidebarProps) {
   const categories = providedCategories ?? [];
-  const [isMobile, setIsMobile] = useState(
-    () => typeof window !== 'undefined' && window.matchMedia('(max-width: 900px)').matches
-  );
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
-  useEffect(() => {
-    const mediaQuery = window.matchMedia('(max-width: 900px)');
-    const updateViewport = () => setIsMobile(mediaQuery.matches);
-    updateViewport();
-    mediaQuery.addEventListener('change', updateViewport);
-
-    return () => mediaQuery.removeEventListener('change', updateViewport);
-  }, []);
+  // Determine effective open state across both desktop & mobile
+  const isActuallyOpen = Boolean(isOpen || (isCollapsed !== undefined && !isCollapsed));
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isActuallyOpen) return;
 
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -85,7 +76,7 @@ export function MalkazSidebar({
       document.body.style.overflow = previousOverflow;
       window.removeEventListener('keydown', closeOnEscape);
     };
-  }, [isOpen]);
+  }, [isActuallyOpen]);
 
   const categoryQuery = useQuery({
     queryKey: ['categories'],
@@ -119,17 +110,18 @@ export function MalkazSidebar({
     <>
       <button
         type="button"
-        className={`mz-sidebar-backdrop ${isOpen ? 'show' : ''}`}
+        className={`mz-sidebar-backdrop ${isActuallyOpen ? 'show' : ''}`}
         onClick={onClose}
         aria-label="Close navigation"
-        tabIndex={isOpen ? 0 : -1}
+        tabIndex={isActuallyOpen ? 0 : -1}
       />
       <aside
         id="malkaz-navigation"
-        className={`mz-app-sidebar ${isOpen ? 'open' : ''} ${isCollapsed ? 'collapsed' : ''}`}
+        className={`mz-app-sidebar ${isActuallyOpen ? 'open' : ''} ${isCollapsed && !isActuallyOpen ? 'collapsed' : ''}`}
         aria-label="Main navigation"
-        aria-hidden={isMobile && !isOpen}
-        inert={isMobile && !isOpen}
+        aria-hidden={!isActuallyOpen}
+        inert={!isActuallyOpen ? true : undefined}
+        onClick={(e) => e.stopPropagation()}
       >
         <div className="mz-app-sidebar-top">
           <div className="mz-app-sidebar-heading">
@@ -142,16 +134,15 @@ export function MalkazSidebar({
               <img src="/malka-zai-emblem.png" alt="" width={94} height={82} />
               <span>MALKAZ</span>
             </Link>
-            {isMobile && (
-              <button
-                type="button"
-                className="mz-sidebar-close-btn mobile-close"
-                onClick={onClose}
-                aria-label="Close navigation"
-              >
-                <X size={20} />
-              </button>
-            )}
+            <button
+              type="button"
+              className="mz-sidebar-close-btn"
+              onClick={onClose}
+              aria-label="Close navigation"
+              title="Close menu"
+            >
+              <X size={20} />
+            </button>
           </div>
           <nav>
             <ul className="mz-app-sidebar-nav">

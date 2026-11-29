@@ -5,7 +5,6 @@ import {
   Heart,
   Home,
   Menu,
-  X as CloseIcon,
   ArrowRight,
   User as UserIcon,
   ChevronDown,
@@ -207,8 +206,7 @@ export default function CustomerDashboard() {
   const { whatsAppUrl, businessPhone, whatsappNumber, supportEmail, supportHours } = useSiteContent();
 
   // Layout & UI States
-  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -1081,9 +1079,6 @@ export default function CustomerDashboard() {
   }
 
   const customerName = user?.fullName || user?.email || '';
-  const isMobileSidebarToggleOpen = window.matchMedia('(max-width: 900px)').matches
-    ? mobileSidebarOpen
-    : !sidebarCollapsed;
   return (
     <div className="mb-dashboard-layout">
       {/* Toast notification */}
@@ -1096,12 +1091,11 @@ export default function CustomerDashboard() {
 
       <MalkazSidebar
         activeItem={activeModal ?? (location === '/about' || location === '/about-us' ? 'about' : location === '/combos' ? 'combos' : 'home')}
-        isOpen={mobileSidebarOpen}
-        isCollapsed={sidebarCollapsed}
+        isOpen={sidebarOpen}
         isSignedIn={Boolean(user)}
         categories={categories}
         onCategorySelect={(category) => setSelectedCategory(category.name)}
-        onClose={() => setMobileSidebarOpen(false)}
+        onClose={() => setSidebarOpen(false)}
         onLogout={handleLogout}
         onAction={(action) => {
           if (!user) {
@@ -1130,28 +1124,17 @@ export default function CustomerDashboard() {
         {/* ==================================================================
             2. TOP HEADER
             ================================================================== */}
-        {/* ==================================================================
-            2. TOP HEADER
-            ================================================================== */}
         <header className="mb-top-header mz-top-header mz-home-top-header">
-          {/* Mobile hamburger */}
+          {/* Header Hamburger Menu */}
           <button
             type="button"
             className="mb-mobile-hamburger mz-mobile-hamburger"
-            onClick={() => {
-              if (window.matchMedia('(max-width: 900px)').matches) {
-                setMobileSidebarOpen((open) => !open);
-              } else {
-                setSidebarCollapsed((collapsed) => !collapsed);
-              }
-            }}
-            aria-label={isMobileSidebarToggleOpen ? 'Close menu' : 'Open menu'}
-            aria-expanded={isMobileSidebarToggleOpen}
+            onClick={() => setSidebarOpen(true)}
+            aria-label="Open navigation menu"
+            aria-expanded={sidebarOpen}
             aria-controls="malkaz-navigation"
           >
-            {isMobileSidebarToggleOpen
-              ? <CloseIcon size={16} strokeWidth={1.8} aria-hidden="true" />
-              : <Menu size={20} aria-hidden="true" />}
+            <Menu size={20} aria-hidden="true" />
           </button>
 
           <div className="mz-mobile-brand">
