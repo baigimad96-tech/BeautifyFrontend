@@ -2,7 +2,7 @@ import { type FormEvent, type ReactNode, useEffect, useMemo, useRef, useState } 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'wouter';
 import { customFetch } from '@workspace/api-client-react/custom-fetch';
-import { ArrowLeft, ArrowRight, Check, Gem, Image as ImageIcon, Layers, Layers3, MessageSquare, Package, Pencil, Plus, ShoppingBag, Sparkles, Star, Tag, TrendingDown, Trash2, Upload } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Gem, Image as ImageIcon, Layers, Layers3, MessageSquare, Package, Pencil, Plus, Search, ShoppingBag, Sparkles, Star, Tag, TrendingDown, Trash2, Upload } from 'lucide-react';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { getJewelleryImage } from '@/lib/jewellery-images';
 import { uploadImage, uploadMultipleImages } from '@/services/uploads/uploads.service';
@@ -10,6 +10,8 @@ import { fetchAdminDashboard } from '@/services/admin/dashboard.service';
 import { fetchAdminSubcategories } from '@/services/subcategories/subcategories.service';
 import {
   COMMON_ATTRIBUTES,
+  MULTI_SELECT_ATTRIBUTE_KEYS,
+  extractAttributeList,
   getCategoryAttributes,
 } from '@/constants/product-attributes';
 import { AuditLogsView } from './AuditLogsView';
@@ -46,7 +48,7 @@ type AdminProduct = {
   active: boolean;
   featured: boolean;
   size?: string;
-  attributes?: Record<string, string>;
+  attributes?: Record<string, string | string[]>;
 };
 
 type GalleryItem = {
@@ -55,6 +57,105 @@ type GalleryItem = {
   file?: File;
   isNew: boolean;
 };
+
+interface MultiSelectAttributeControlProps {
+  label: string;
+  badge?: string;
+  options: readonly string[];
+  selected: string[];
+  onChange: (selected: string[]) => void;
+}
+
+function MultiSelectAttributeControl({
+  label,
+  badge,
+  options,
+  selected,
+  onChange,
+}: MultiSelectAttributeControlProps) {
+  const [search, setSearch] = useState('');
+
+  const filteredOptions = useMemo(() => {
+    if (!search.trim()) return options;
+    const q = search.toLowerCase().trim();
+    return options.filter((opt) => opt.toLowerCase().includes(q));
+  }, [options, search]);
+
+  const toggleOption = (opt: string) => {
+    if (selected.includes(opt)) {
+      onChange(selected.filter((item) => item !== opt));
+    } else {
+      onChange([...selected, opt]);
+    }
+  };
+
+  const clearAll = () => {
+    onChange([]);
+  };
+
+  return (
+    <div className="admin-multi-select-field">
+      <div className="admin-multi-select-header">
+        <div className="admin-multi-select-label-group">
+          <span className="admin-multi-select-title">{label}</span>
+          {badge && <span className="admin-cat-attr-badge">{badge}</span>}
+          {selected.length > 0 && (
+            <span className="admin-multi-select-badge">
+              {selected.length} selected
+            </span>
+          )}
+        </div>
+        {selected.length > 0 && (
+          <button
+            type="button"
+            className="admin-multi-select-clear-btn"
+            onClick={clearAll}
+            title="Clear all selected"
+          >
+            Clear
+          </button>
+        )}
+      </div>
+
+      {options.length > 6 && (
+        <div className="admin-multi-select-search-wrap">
+          <Search size={12} className="admin-multi-select-search-icon" />
+          <input
+            type="text"
+            className="admin-multi-select-search-input"
+            placeholder={`Search ${label.toLowerCase()}...`}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
+      )}
+
+      <div className="admin-multi-select-options-box">
+        {filteredOptions.length > 0 ? (
+          filteredOptions.map((opt) => {
+            const isChecked = selected.includes(opt);
+            return (
+              <label
+                key={opt}
+                className={`admin-multi-select-option-item ${isChecked ? 'selected' : ''}`}
+              >
+                <input
+                  type="checkbox"
+                  className="admin-multi-select-checkbox"
+                  checked={isChecked}
+                  onChange={() => toggleOption(opt)}
+                />
+                <span>{opt}</span>
+              </label>
+            );
+          })
+        ) : (
+          <div className="admin-multi-select-empty">No options matching "{search}"</div>
+        )}
+      </div>
+    </div>
+  );
+}
 
 type AdminCategory = {
   id: number;
@@ -179,7 +280,7 @@ function CrudPanel<T extends { id: number }>({
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState<T | null>(null);
   const [values, setValues] = useState<FormValues>({});
-  const [attributes, setAttributes] = useState<Record<string, string>>({});
+  const [attributes, setAttributes] = useState<Record<string, string | string[]>>({});
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
   const [galleryItems, setGalleryItems] = useState<GalleryItem[]>([]);
@@ -379,7 +480,21 @@ function CrudPanel<T extends { id: number }>({
     }
     setValues(initialValues);
     const itemAttributes = (item as any)?.attributes;
-    setAttributes(itemAttributes && typeof itemAttributes === 'object' ? { ...itemAttributes } : {});
+    if (itemAttributes && typeof itemAttributes === 'object') {
+      const parsed: Record<string, string | string[]> = {};
+      for (const [k, v] of Object.entries(itemAttributes)) {
+        if (MULTI_SELECT_ATTRIBUTE_KEYS.has(k.toLowerCase()) || COMMON_ATTRIBUTES[k]?.type === 'multi-select') {
+          parsed[k] = extractAttributeList(v);
+        } else if (Array.isArray(v)) {
+          parsed[k] = v.map(String);
+        } else if (v != null) {
+          parsed[k] = String(v);
+        }
+      }
+      setAttributes(parsed);
+    } else {
+      setAttributes({});
+    }
     setImageFile(null);
     if (title === 'Product') {
       const p = item as any;
@@ -442,9 +557,14 @@ function CrudPanel<T extends { id: number }>({
           payload.discountPrice = null;
         }
 
-        const cleanAttributes: Record<string, string> = {};
+        const cleanAttributes: Record<string, string | string[]> = {};
         for (const [k, v] of Object.entries(attributes)) {
-          if (v && typeof v === 'string' && v.trim().length > 0) {
+          if (Array.isArray(v)) {
+            const cleanArr = v.map((item) => String(item).trim()).filter(Boolean);
+            if (cleanArr.length > 0) {
+              cleanAttributes[k] = cleanArr;
+            }
+          } else if (typeof v === 'string' && v.trim().length > 0) {
             cleanAttributes[k] = v.trim();
           }
         }
@@ -505,21 +625,19 @@ function CrudPanel<T extends { id: number }>({
 
                   <div className="admin-attributes-grid">
                     {/* Common Attributes */}
-                    {Object.values(COMMON_ATTRIBUTES).map((attr) => (
-                      <label key={attr.key} className="form-field">
-                        <span>{attr.label}</span>
-                        {attr.type === 'text' ? (
-                          <input
-                            type="text"
-                            className="input"
-                            placeholder={attr.placeholder || `Enter ${attr.label.toLowerCase()}`}
-                            value={attributes[attr.key] || ''}
-                            onChange={(e) => {
-                              const val = e.target.value;
+                    {Object.values(COMMON_ATTRIBUTES).map((attr) => {
+                      if (attr.type === 'multi-select') {
+                        return (
+                          <MultiSelectAttributeControl
+                            key={attr.key}
+                            label={attr.label}
+                            options={attr.options ?? []}
+                            selected={extractAttributeList(attributes[attr.key])}
+                            onChange={(newVals) => {
                               setAttributes((prev) => {
                                 const next = { ...prev };
-                                if (val.trim()) {
-                                  next[attr.key] = val;
+                                if (newVals.length > 0) {
+                                  next[attr.key] = newVals;
                                 } else {
                                   delete next[attr.key];
                                 }
@@ -527,10 +645,39 @@ function CrudPanel<T extends { id: number }>({
                               });
                             }}
                           />
-                        ) : (
+                        );
+                      }
+                      if (attr.type === 'text') {
+                        return (
+                          <label key={attr.key} className="form-field">
+                            <span>{attr.label}</span>
+                            <input
+                              type="text"
+                              className="input"
+                              placeholder={attr.placeholder || `Enter ${attr.label.toLowerCase()}`}
+                              value={typeof attributes[attr.key] === 'string' ? (attributes[attr.key] as string) : ''}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setAttributes((prev) => {
+                                  const next = { ...prev };
+                                  if (val.trim()) {
+                                    next[attr.key] = val;
+                                  } else {
+                                    delete next[attr.key];
+                                  }
+                                  return next;
+                                });
+                              }}
+                            />
+                          </label>
+                        );
+                      }
+                      return (
+                        <label key={attr.key} className="form-field">
+                          <span>{attr.label}</span>
                           <select
                             className="select"
-                            value={attributes[attr.key] || ''}
+                            value={typeof attributes[attr.key] === 'string' ? (attributes[attr.key] as string) : ''}
                             onChange={(e) => {
                               const val = e.target.value;
                               setAttributes((prev) => {
@@ -551,28 +698,25 @@ function CrudPanel<T extends { id: number }>({
                               </option>
                             ))}
                           </select>
-                        )}
-                      </label>
-                    ))}
+                        </label>
+                      );
+                    })}
 
                     {/* Category Specific Attributes */}
-                    {categorySpecificAttributes.map((attr) => (
-                      <label key={attr.key} className="form-field">
-                        <span>
-                          {attr.label} <span className="admin-cat-attr-badge">{selectedCategoryName}</span>
-                        </span>
-                        {attr.type === 'text' ? (
-                          <input
-                            type="text"
-                            className="input"
-                            placeholder={attr.placeholder || `Enter ${attr.label.toLowerCase()}`}
-                            value={attributes[attr.key] || ''}
-                            onChange={(e) => {
-                              const val = e.target.value;
+                    {categorySpecificAttributes.map((attr) => {
+                      if (attr.type === 'multi-select') {
+                        return (
+                          <MultiSelectAttributeControl
+                            key={attr.key}
+                            label={attr.label}
+                            badge={selectedCategoryName}
+                            options={attr.options ?? []}
+                            selected={extractAttributeList(attributes[attr.key])}
+                            onChange={(newVals) => {
                               setAttributes((prev) => {
                                 const next = { ...prev };
-                                if (val.trim()) {
-                                  next[attr.key] = val;
+                                if (newVals.length > 0) {
+                                  next[attr.key] = newVals;
                                 } else {
                                   delete next[attr.key];
                                 }
@@ -580,10 +724,43 @@ function CrudPanel<T extends { id: number }>({
                               });
                             }}
                           />
-                        ) : (
+                        );
+                      }
+                      if (attr.type === 'text') {
+                        return (
+                          <label key={attr.key} className="form-field">
+                            <span>
+                              {attr.label} <span className="admin-cat-attr-badge">{selectedCategoryName}</span>
+                            </span>
+                            <input
+                              type="text"
+                              className="input"
+                              placeholder={attr.placeholder || `Enter ${attr.label.toLowerCase()}`}
+                              value={typeof attributes[attr.key] === 'string' ? (attributes[attr.key] as string) : ''}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setAttributes((prev) => {
+                                  const next = { ...prev };
+                                  if (val.trim()) {
+                                    next[attr.key] = val;
+                                  } else {
+                                    delete next[attr.key];
+                                  }
+                                  return next;
+                                });
+                              }}
+                            />
+                          </label>
+                        );
+                      }
+                      return (
+                        <label key={attr.key} className="form-field">
+                          <span>
+                            {attr.label} <span className="admin-cat-attr-badge">{selectedCategoryName}</span>
+                          </span>
                           <select
                             className="select"
-                            value={attributes[attr.key] || ''}
+                            value={typeof attributes[attr.key] === 'string' ? (attributes[attr.key] as string) : ''}
                             onChange={(e) => {
                               const val = e.target.value;
                               setAttributes((prev) => {
@@ -604,9 +781,9 @@ function CrudPanel<T extends { id: number }>({
                               </option>
                             ))}
                           </select>
-                        )}
-                      </label>
-                    ))}
+                        </label>
+                      );
+                    })}
                   </div>
                 </div>
               )}

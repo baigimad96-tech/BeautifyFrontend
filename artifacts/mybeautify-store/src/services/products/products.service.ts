@@ -27,16 +27,33 @@ export async function fetchProducts(
   if (params.page !== undefined) queryParts.push(`page=${params.page}`);
   if (params.size !== undefined) queryParts.push(`size=${params.size}`);
   if (params.sort) queryParts.push(`sort=${encodeURIComponent(params.sort)}`);
-  if (params.occasion) queryParts.push(`occasion=${encodeURIComponent(params.occasion)}`);
-  if (params.material) queryParts.push(`material=${encodeURIComponent(params.material)}`);
-  if (params.plating) queryParts.push(`plating=${encodeURIComponent(params.plating)}`);
-  if (params.stoneType) queryParts.push(`stoneType=${encodeURIComponent(params.stoneType)}`);
-  if (params.color) queryParts.push(`color=${encodeURIComponent(params.color)}`);
+
+  const addParam = (key: string, val: string | string[] | undefined) => {
+    if (!val) return;
+    if (Array.isArray(val)) {
+      const clean = val.map((v) => String(v).trim()).filter(Boolean);
+      if (clean.length > 0) {
+        queryParts.push(`${encodeURIComponent(key)}=${encodeURIComponent(clean.join(','))}`);
+      }
+    } else if (typeof val === 'string' && val.trim()) {
+      queryParts.push(`${encodeURIComponent(key)}=${encodeURIComponent(val.trim())}`);
+    }
+  };
+
+  addParam('occasion', params.occasion);
+  addParam('material', params.material);
+  addParam('plating', params.plating);
+  addParam('stoneType', params.stoneType);
+  addParam('stoneColor', params.stoneColor);
+  addParam('color', params.color);
+  addParam('colorFinish', params.colorFinish);
+  addParam('target', params.target);
+  addParam('targetAudience', params.targetAudience);
+  addParam('skinFriendly', params.skinFriendly);
+
   if (params.attributes) {
     Object.entries(params.attributes).forEach(([key, val]) => {
-      if (val && typeof val === 'string' && val.trim()) {
-        queryParts.push(`${encodeURIComponent(key)}=${encodeURIComponent(val.trim())}`);
-      }
+      addParam(key, val);
     });
   }
 

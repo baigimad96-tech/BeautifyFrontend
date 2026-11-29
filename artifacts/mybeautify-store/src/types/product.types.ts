@@ -62,7 +62,7 @@ export interface ProductResponse {
   reviewCount?: number;
   expiryDate?: string | null;
   averageRating: number;
-  attributes?: Record<string, string>;
+  attributes?: Record<string, string | string[]>;
   similarProducts?: SimilarProductResponse[];
 }
 
@@ -77,12 +77,17 @@ export interface ProductFilterParams {
   page?: number;
   size?: number;
   sort?: string;
-  occasion?: string;
-  material?: string;
-  plating?: string;
-  stoneType?: string;
-  color?: string;
-  attributes?: Record<string, string>;
+  occasion?: string | string[];
+  material?: string | string[];
+  plating?: string | string[];
+  stoneType?: string | string[];
+  stoneColor?: string | string[];
+  color?: string | string[];
+  colorFinish?: string | string[];
+  target?: string | string[];
+  targetAudience?: string | string[];
+  skinFriendly?: string | string[];
+  attributes?: Record<string, string | string[]>;
 }
 
 export interface CategoryResponse {

@@ -5,16 +5,42 @@
 export interface AttributeDefinition {
   key: string;
   label: string;
-  type?: 'select' | 'text';
+  type?: 'select' | 'text' | 'multi-select';
   placeholder?: string;
   options?: readonly string[];
+}
+
+export const MULTI_SELECT_ATTRIBUTE_KEYS = new Set([
+  'material',
+  'plating',
+  'stoneType',
+  'stoneColor',
+  'colorFinish',
+  'occasion',
+  'target',
+  'targetAudience',
+  'skinFriendly',
+]);
+
+export function extractAttributeList(val: unknown): string[] {
+  if (!val) return [];
+  if (Array.isArray(val)) {
+    return val.map((v) => String(v).trim()).filter(Boolean);
+  }
+  if (typeof val === 'string') {
+    return val
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+  return [String(val).trim()].filter(Boolean);
 }
 
 export const COMMON_ATTRIBUTES: Record<string, AttributeDefinition> = {
   material: {
     key: 'material',
     label: 'Material',
-    type: 'select',
+    type: 'multi-select',
     options: [
       'Alloy',
       'Brass',
@@ -28,12 +54,21 @@ export const COMMON_ATTRIBUTES: Record<string, AttributeDefinition> = {
       'Plastic',
       'Acrylic',
       'Resin',
+      'Gold',
+      'Silver',
+      'Rose Gold',
+      'Platinum',
+      'Titanium',
+      'Glass',
+      'Beads',
+      'Wooden',
+      'Ceramic',
     ],
   },
   plating: {
     key: 'plating',
     label: 'Plating',
-    type: 'select',
+    type: 'multi-select',
     options: [
       'Gold Plated',
       'Silver Plated',
@@ -42,12 +77,16 @@ export const COMMON_ATTRIBUTES: Record<string, AttributeDefinition> = {
       'Oxidised',
       'Matte Gold',
       'No Plating',
+      '18K Gold Plated',
+      '24K Gold Plated',
+      'Black Polish',
+      'Antique Gold',
     ],
   },
   stoneType: {
     key: 'stoneType',
     label: 'Stone Type',
-    type: 'select',
+    type: 'multi-select',
     options: [
       'AD Stone',
       'American Diamond',
@@ -59,12 +98,17 @@ export const COMMON_ATTRIBUTES: Record<string, AttributeDefinition> = {
       'Crystal',
       'No Stone',
       'Diamond Look',
+      'Polki',
+      'Ruby',
+      'Emerald',
+      'Sapphire',
+      'Semi-Precious',
     ],
   },
   stoneColor: {
     key: 'stoneColor',
     label: 'Stone Color',
-    type: 'select',
+    type: 'multi-select',
     options: [
       'White',
       'Pink',
@@ -73,12 +117,17 @@ export const COMMON_ATTRIBUTES: Record<string, AttributeDefinition> = {
       'Multicolor',
       'Champagne',
       'Black',
+      'Blue',
+      'Yellow',
+      'Purple',
+      'Mint',
+      'Peach',
     ],
   },
   colorFinish: {
     key: 'colorFinish',
     label: 'Color / Finish',
-    type: 'select',
+    type: 'multi-select',
     options: [
       'Golden',
       'Silver',
@@ -88,6 +137,9 @@ export const COMMON_ATTRIBUTES: Record<string, AttributeDefinition> = {
       'Yellow',
       'Pink',
       'Cream',
+      'Two Tone',
+      'Antique',
+      'Matte',
     ],
   },
   height: {
@@ -114,7 +166,7 @@ export const COMMON_ATTRIBUTES: Record<string, AttributeDefinition> = {
   occasion: {
     key: 'occasion',
     label: 'Occasion',
-    type: 'select',
+    type: 'multi-select',
     options: [
       'Daily Wear',
       'Party',
@@ -123,19 +175,32 @@ export const COMMON_ATTRIBUTES: Record<string, AttributeDefinition> = {
       'Casual',
       'Office',
       'Gifting',
+      'Bridal',
+      'Engagement',
+      'Traditional',
+      'Cocktail',
     ],
   },
   target: {
     key: 'target',
     label: 'Target Audience',
-    type: 'select',
-    options: ['Women', 'Girls', 'Kids', 'Unisex'],
+    type: 'multi-select',
+    options: ['Women', 'Girls', 'Kids', 'Unisex', 'Men'],
   },
   skinFriendly: {
     key: 'skinFriendly',
     label: 'Skin Friendly',
-    type: 'select',
-    options: ['Hypoallergenic', 'Nickel Free', 'Lead Free', 'Skin Safe Certified'],
+    type: 'multi-select',
+    options: [
+      'Hypoallergenic',
+      'Nickel Free',
+      'Lead Free',
+      'Skin Safe Certified',
+      'Yes',
+      'No',
+      'Anti-Tarnish',
+      'Sweat-Resistant',
+    ],
   },
 };
 
@@ -375,15 +440,17 @@ export const PREFERRED_ATTRIBUTE_ORDER: readonly string[] = [
 export function generateProductDescriptionTemplate(
   productName: string,
   categoryName: string,
-  attributes: Record<string, string> = {}
+  attributes: Record<string, string | string[]> = {}
 ): string {
   const name = productName?.trim() || 'Exquisite Jewellery Piece';
   const category = categoryName?.trim() || 'MALKAZ Collection';
 
   // Extract non-empty attributes and sort by preferred logical order
-  const nonEmpties = Object.entries(attributes).filter(
-    ([_, val]) => val && typeof val === 'string' && val.trim().length > 0
-  );
+  const nonEmpties = Object.entries(attributes).filter(([_, val]) => {
+    if (!val) return false;
+    if (Array.isArray(val)) return val.length > 0;
+    return typeof val === 'string' && val.trim().length > 0;
+  });
 
   nonEmpties.sort(([keyA], [keyB]) => {
     const idxA = PREFERRED_ATTRIBUTE_ORDER.indexOf(keyA);
@@ -393,7 +460,10 @@ export function generateProductDescriptionTemplate(
     return orderA - orderB;
   });
 
-  const specEntries = nonEmpties.map(([key, val]) => `• ${getAttributeLabel(key)}: ${val.trim()}`);
+  const specEntries = nonEmpties.map(([key, val]) => {
+    const displayVal = Array.isArray(val) ? val.join(', ') : String(val).trim();
+    return `• ${getAttributeLabel(key)}: ${displayVal}`;
+  });
 
   const lines: string[] = [];
 

@@ -124,7 +124,10 @@ const EMPTY_PRODUCT_FILTERS: AppliedProductFilters = {
     material: [],
     plating: [],
     stoneType: [],
+    stoneColor: [],
     colorFinish: [],
+    target: [],
+    skinFriendly: [],
   },
 };
 
@@ -265,7 +268,10 @@ export default function CustomerDashboard() {
     material: [],
     plating: [],
     stoneType: [],
+    stoneColor: [],
     colorFinish: [],
+    target: [],
+    skinFriendly: [],
   });
 
   // Collapsible Filter sections
@@ -278,7 +284,10 @@ export default function CustomerDashboard() {
   const [materialOpen, setMaterialOpen] = useState(false);
   const [platingOpen, setPlatingOpen] = useState(false);
   const [stoneTypeOpen, setStoneTypeOpen] = useState(false);
+  const [stoneColorOpen, setStoneColorOpen] = useState(false);
   const [colorFinishOpen, setColorFinishOpen] = useState(false);
+  const [targetOpen, setTargetOpen] = useState(false);
+  const [skinFriendlyOpen, setSkinFriendlyOpen] = useState(false);
   const [showMoreBrands, setShowMoreBrands] = useState(false);
 
   // Additional Data for Sub-Views
@@ -625,10 +634,18 @@ export default function CustomerDashboard() {
       const valLower = val.toLowerCase().trim();
       return products.filter((p) => {
         if (p.attributes) {
-          const attrVal = p.attributes[attrKey] || p.attributes[attrKey.toLowerCase()];
-          if (attrVal && attrVal.toLowerCase().includes(valLower)) return true;
+          const rawAttr = p.attributes[attrKey] || p.attributes[attrKey.toLowerCase()];
+          if (rawAttr) {
+            if (Array.isArray(rawAttr)) {
+              if (rawAttr.some((item) => String(item).toLowerCase().includes(valLower))) return true;
+            } else if (typeof rawAttr === 'string' && rawAttr.toLowerCase().includes(valLower)) {
+              return true;
+            }
+          }
           for (const storedVal of Object.values(p.attributes)) {
-            if (typeof storedVal === 'string' && storedVal.toLowerCase().includes(valLower)) {
+            if (Array.isArray(storedVal)) {
+              if (storedVal.some((item) => String(item).toLowerCase().includes(valLower))) return true;
+            } else if (typeof storedVal === 'string' && storedVal.toLowerCase().includes(valLower)) {
               return true;
             }
           }
@@ -661,7 +678,10 @@ export default function CustomerDashboard() {
       material: [],
       plating: [],
       stoneType: [],
+      stoneColor: [],
       colorFinish: [],
+      target: [],
+      skinFriendly: [],
     });
     setAppliedFilters(EMPTY_PRODUCT_FILTERS);
     setSearchQuery('');
@@ -742,17 +762,25 @@ export default function CustomerDashboard() {
 
       if (appliedFilters.inStockOnly && p.stockQuantity <= 0) return false;
 
-      // Dynamic Attribute filters (Occasion, Material, Plating, Stone Type, Color / Finish)
+      // Dynamic Attribute filters (Occasion, Material, Plating, Stone Type, Stone Color, Color / Finish, Target, Skin Friendly)
       if (appliedFilters.attributes) {
         for (const [attrKey, selectedVals] of Object.entries(appliedFilters.attributes)) {
           if (Array.isArray(selectedVals) && selectedVals.length > 0) {
             const matchesAny = selectedVals.some((val) => {
               const valLower = val.toLowerCase().trim();
               if (p.attributes) {
-                const attrVal = p.attributes[attrKey] || p.attributes[attrKey.toLowerCase()];
-                if (attrVal && attrVal.toLowerCase().includes(valLower)) return true;
+                const rawAttr = p.attributes[attrKey] || p.attributes[attrKey.toLowerCase()];
+                if (rawAttr) {
+                  if (Array.isArray(rawAttr)) {
+                    if (rawAttr.some((item) => String(item).toLowerCase().includes(valLower))) return true;
+                  } else if (typeof rawAttr === 'string' && rawAttr.toLowerCase().includes(valLower)) {
+                    return true;
+                  }
+                }
                 for (const storedVal of Object.values(p.attributes)) {
-                  if (typeof storedVal === 'string' && storedVal.toLowerCase().includes(valLower)) {
+                  if (Array.isArray(storedVal)) {
+                    if (storedVal.some((item) => String(item).toLowerCase().includes(valLower))) return true;
+                  } else if (typeof storedVal === 'string' && storedVal.toLowerCase().includes(valLower)) {
                     return true;
                   }
                 }
@@ -1834,6 +1862,108 @@ export default function CustomerDashboard() {
                                   className="mb-checkbox mz-checkbox"
                                   checked={isChecked}
                                   onChange={() => toggleAttribute('colorFinish', opt)}
+                                />
+                                <span>{opt}</span>
+                              </span>
+                              <span className="mb-filter-count mz-filter-count">({count})</span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Stone Color Filter */}
+                  <div className="mb-filter-section mz-filter-section">
+                    <button
+                      type="button"
+                      className="mb-filter-section-title mz-filter-section-title"
+                      onClick={() => setStoneColorOpen((o) => !o)}
+                    >
+                      <span>Stone Color</span>
+                      {stoneColorOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                    </button>
+                    {stoneColorOpen && (
+                      <div className="mb-filter-options">
+                        {(COMMON_ATTRIBUTES.stoneColor.options || []).map((opt) => {
+                          const count = getAttributeCount('stoneColor', opt);
+                          const isChecked = (selectedAttributes.stoneColor || []).includes(opt);
+                          return (
+                            <label key={opt} className="mb-filter-checkbox-row mz-checkbox-row">
+                              <span className="mb-filter-label-group">
+                                <input
+                                  type="checkbox"
+                                  className="mb-checkbox mz-checkbox"
+                                  checked={isChecked}
+                                  onChange={() => toggleAttribute('stoneColor', opt)}
+                                />
+                                <span>{opt}</span>
+                              </span>
+                              <span className="mb-filter-count mz-filter-count">({count})</span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Target Audience Filter */}
+                  <div className="mb-filter-section mz-filter-section">
+                    <button
+                      type="button"
+                      className="mb-filter-section-title mz-filter-section-title"
+                      onClick={() => setTargetOpen((o) => !o)}
+                    >
+                      <span>Target Audience</span>
+                      {targetOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                    </button>
+                    {targetOpen && (
+                      <div className="mb-filter-options">
+                        {(COMMON_ATTRIBUTES.target.options || []).map((opt) => {
+                          const count = getAttributeCount('target', opt);
+                          const isChecked = (selectedAttributes.target || []).includes(opt);
+                          return (
+                            <label key={opt} className="mb-filter-checkbox-row mz-checkbox-row">
+                              <span className="mb-filter-label-group">
+                                <input
+                                  type="checkbox"
+                                  className="mb-checkbox mz-checkbox"
+                                  checked={isChecked}
+                                  onChange={() => toggleAttribute('target', opt)}
+                                />
+                                <span>{opt}</span>
+                              </span>
+                              <span className="mb-filter-count mz-filter-count">({count})</span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Skin Friendly Filter */}
+                  <div className="mb-filter-section mz-filter-section">
+                    <button
+                      type="button"
+                      className="mb-filter-section-title mz-filter-section-title"
+                      onClick={() => setSkinFriendlyOpen((o) => !o)}
+                    >
+                      <span>Skin Friendly</span>
+                      {skinFriendlyOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                    </button>
+                    {skinFriendlyOpen && (
+                      <div className="mb-filter-options">
+                        {(COMMON_ATTRIBUTES.skinFriendly.options || []).map((opt) => {
+                          const count = getAttributeCount('skinFriendly', opt);
+                          const isChecked = (selectedAttributes.skinFriendly || []).includes(opt);
+                          return (
+                            <label key={opt} className="mb-filter-checkbox-row mz-checkbox-row">
+                              <span className="mb-filter-label-group">
+                                <input
+                                  type="checkbox"
+                                  className="mb-checkbox mz-checkbox"
+                                  checked={isChecked}
+                                  onChange={() => toggleAttribute('skinFriendly', opt)}
                                 />
                                 <span>{opt}</span>
                               </span>

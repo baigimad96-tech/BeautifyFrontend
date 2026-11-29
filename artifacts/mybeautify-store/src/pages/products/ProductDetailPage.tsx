@@ -1560,25 +1560,30 @@ export function ProductDetailPage() {
                           {product.attributes?.height && (
                             <tr>
                               <td className="mb-specs-label">Height</td>
-                              <td className="mb-specs-val">{product.attributes.height.trim()}</td>
+                              <td className="mb-specs-val">{String(product.attributes.height).trim()}</td>
                             </tr>
                           )}
                           {product.attributes?.length && (
                             <tr>
                               <td className="mb-specs-label">Length</td>
-                              <td className="mb-specs-val">{product.attributes.length.trim()}</td>
+                              <td className="mb-specs-val">{String(product.attributes.length).trim()}</td>
                             </tr>
                           )}
                           {product.attributes?.width && (
                             <tr>
                               <td className="mb-specs-label">Width</td>
-                              <td className="mb-specs-val">{product.attributes.width.trim()}</td>
+                              <td className="mb-specs-val">{String(product.attributes.width).trim()}</td>
                             </tr>
                           )}
                           {/* Dynamic Jewellery Attributes */}
                           {product.attributes &&
                             Object.entries(product.attributes)
-                              .filter(([key, val]) => !['height', 'length', 'width'].includes(key.toLowerCase()) && val && typeof val === 'string' && val.trim().length > 0)
+                              .filter(([key, val]) => {
+                                if (['height', 'length', 'width'].includes(key.toLowerCase())) return false;
+                                if (!val) return false;
+                                if (Array.isArray(val)) return val.length > 0;
+                                return typeof val === 'string' && val.trim().length > 0;
+                              })
                               .sort(([keyA], [keyB]) => {
                                 const idxA = PREFERRED_ATTRIBUTE_ORDER.indexOf(keyA);
                                 const idxB = PREFERRED_ATTRIBUTE_ORDER.indexOf(keyB);
@@ -1586,12 +1591,15 @@ export function ProductDetailPage() {
                                 const orderB = idxB === -1 ? 999 : idxB;
                                 return orderA - orderB;
                               })
-                              .map(([key, val]) => (
-                                <tr key={key}>
-                                  <td className="mb-specs-label">{getAttributeLabel(key)}</td>
-                                  <td className="mb-specs-val">{val.trim()}</td>
-                                </tr>
-                              ))}
+                              .map(([key, val]) => {
+                                const displayVal = Array.isArray(val) ? val.join(', ') : String(val).trim();
+                                return (
+                                  <tr key={key}>
+                                    <td className="mb-specs-label">{getAttributeLabel(key)}</td>
+                                    <td className="mb-specs-val">{displayVal}</td>
+                                  </tr>
+                                );
+                              })}
                           {(!product.attributes || !product.attributes.size) && displaySize && (
                             <tr>
                               <td className="mb-specs-label">Size</td>
@@ -1620,7 +1628,11 @@ export function ProductDetailPage() {
                           }}
                         >
                           {Object.entries(product.attributes)
-                            .filter(([_, val]) => val && typeof val === 'string' && val.trim().length > 0)
+                            .filter(([_, val]) => {
+                              if (!val) return false;
+                              if (Array.isArray(val)) return val.length > 0;
+                              return typeof val === 'string' && val.trim().length > 0;
+                            })
                             .sort(([keyA], [keyB]) => {
                               const idxA = PREFERRED_ATTRIBUTE_ORDER.indexOf(keyA);
                               const idxB = PREFERRED_ATTRIBUTE_ORDER.indexOf(keyB);
@@ -1629,25 +1641,28 @@ export function ProductDetailPage() {
                               return orderA - orderB;
                             })
                             .slice(0, 5)
-                            .map(([k, v]) => (
-                              <span
-                                key={k}
-                                style={{
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '4px',
-                                  fontSize: '11px',
-                                  fontWeight: 600,
-                                  padding: '4px 10px',
-                                  borderRadius: '999px',
-                                  background: 'rgba(10, 59, 44, 0.08)',
-                                  color: '#0A3B2C',
-                                  border: '1px solid rgba(212, 175, 55, 0.35)',
-                                }}
-                              >
-                                <span style={{ color: '#D4AF37' }}>✦</span> {['height', 'length', 'width'].includes(k.toLowerCase()) ? `${getAttributeLabel(k)}: ${v}` : v}
-                              </span>
-                            ))}
+                            .map(([k, v]) => {
+                              const displayVal = Array.isArray(v) ? v.join(', ') : String(v).trim();
+                              return (
+                                <span
+                                  key={k}
+                                  style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '4px',
+                                    fontSize: '11px',
+                                    fontWeight: 600,
+                                    padding: '4px 10px',
+                                    borderRadius: '999px',
+                                    background: 'rgba(10, 59, 44, 0.08)',
+                                    color: '#0A3B2C',
+                                    border: '1px solid rgba(212, 175, 55, 0.35)',
+                                  }}
+                                >
+                                  <span style={{ color: '#D4AF37' }}>✦</span> {getAttributeLabel(k)}: {displayVal}
+                                </span>
+                              );
+                            })}
                         </div>
                       )}
 
